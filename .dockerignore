@@ -1,0 +1,13 @@
+.git
+.idea
+.DS_Store
+**/__pycache__
+**/*.pyc
+**/.venv
+**/node_modules
+**/.next
+backend/data/*
+backend/storage/uploads/*
+backend/storage/masks/*
+!backend/storage/uploads/.gitkeep
+!backend/storage/masks/.gitkeep

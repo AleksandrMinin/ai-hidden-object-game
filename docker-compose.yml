@@ -1,0 +1,32 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    environment:
+      FRONTEND_ORIGIN: http://localhost:3000
+      DATABASE_URL: sqlite:///./data/hidden_objects.sqlite3
+      MODELS_DIR: models
+      MAX_OBJECTS_PER_LEVEL: 40
+      QWEN_VL_DEVICE: ${QWEN_DEVICE:-cpu}
+      QWEN_VL_MODEL_ID: ${QWEN_MODEL:-Qwen/Qwen2.5-VL-3B-Instruct}
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend_data:/app/storage
+      - backend_db:/app/data
+      - backend_models:/app/models
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  backend_data:
+  backend_db:
+  backend_models:
