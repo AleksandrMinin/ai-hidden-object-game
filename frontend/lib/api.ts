@@ -32,7 +32,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   const response = await fetch(`${API_URL}${path}`, { ...init, headers, cache: "no-store" });
   if (!response.ok) {
-    const message = await response.text();
+    const raw = await response.text();
+    let message = raw;
+    try {
+      const parsed = JSON.parse(raw);
+      message = parsed.detail || raw;
+    } catch {
+      message = raw;
+    }
     throw new Error(message || `Request failed: ${response.status}`);
   }
   return response.json() as Promise<T>;
@@ -48,7 +55,8 @@ export type ProcessingOptions = {
 };
 
 export const api = {
-  loginUsername: (username: string) => request<User>("/auth/username", { method: "POST", body: JSON.stringify({ username }) }),
+  loginUsername: (username: string) => request<User>("/auth/login", { method: "POST", body: JSON.stringify({ username }) }),
+  registerUsername: (username: string) => request<User>("/auth/register", { method: "POST", body: JSON.stringify({ username }) }),
   me: () => request<User>("/me"),
   levels: () => request<Level[]>("/levels"),
   level: (id: string) => request<Level>(`/levels/${id}`),

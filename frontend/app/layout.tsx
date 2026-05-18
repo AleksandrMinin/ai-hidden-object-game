@@ -25,7 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <div className="border-b border-border bg-white">
           <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
             <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
-              <img src="/logo.svg" alt="" className="h-8 w-8 rounded-md" />
+              <img src="/logo.png" alt="" className="h-8 w-8 rounded-md" />
               Hidden Object AI
             </Link>
             <div className="flex items-center gap-2">

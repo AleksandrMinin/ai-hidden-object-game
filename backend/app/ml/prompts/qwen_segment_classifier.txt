@@ -1,0 +1,21 @@
+The image contains one isolated candidate target from a hidden-object game.
+
+A playable target may be:
+- a physical object;
+- a toy, figurine, person, animal, game character, movie character, or cartoon character;
+- a logo-like character print, poster element, sticker, package illustration, or another distinct visual thing a player could reasonably find by clicking.
+
+Return only valid JSON with these keys:
+- is_object: boolean
+- label: string
+- color_name: string
+- display_name: string
+
+Rules:
+- If this is only background, texture, shadow, random text, cropped noise, or not a playable target, set is_object to false.
+- For label, use a concise English name for what the target is.
+- If a famous fictional character is clearly recognizable, use the character name plus type when useful, for example "mario figurine" or "spider-man character".
+- For color_name, choose a simple, understandable everyday color word or short phrase yourself.
+- Good color examples: "red", "dark green", "light blue", "gold", "silver", "tan", "multicolor".
+- Do not use technical color names or long color descriptions.
+- For display_name, combine the useful color and label naturally, like "red cup" or "blue sonic figure".

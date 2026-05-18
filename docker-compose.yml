@@ -2,6 +2,7 @@ services:
   backend:
     build:
       context: ./backend
+    restart: unless-stopped
     environment:
       FRONTEND_ORIGIN: http://localhost:3000
       DATABASE_URL: sqlite:///./data/hidden_objects.sqlite3
@@ -19,6 +20,7 @@ services:
   frontend:
     build:
       context: ./frontend
+    restart: unless-stopped
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8000
     ports:

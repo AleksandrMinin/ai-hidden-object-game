@@ -28,20 +28,7 @@ GENERIC_LABELS = {
     "stuff",
 }
 
-ALLOWED_COLORS = {
-    "red",
-    "orange",
-    "yellow",
-    "green",
-    "blue",
-    "purple",
-    "pink",
-    "brown",
-    "black",
-    "white",
-    "gray",
-    "beige",
-}
+COLOR_FALLBACKS = {"unknown", "none", "n/a", "null", "transparent", "color", "colored"}
 
 
 def backend_root() -> Path:
@@ -65,4 +52,9 @@ def normalize_label(label: Any) -> str:
 
 def clean_color(color: Any) -> Optional[str]:
     value = normalize_label(color)
-    return value if value in ALLOWED_COLORS else None
+    if not value or value in COLOR_FALLBACKS or value in GENERIC_LABELS:
+        return None
+    words = value.split()
+    if len(words) > 3:
+        return None
+    return " ".join(words)[:40]

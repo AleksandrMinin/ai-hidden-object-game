@@ -33,6 +33,10 @@ def serialize_datetime(value: datetime | None) -> str | None:
 
 def export_seed(db: Session) -> None:
     SEED_UPLOADS.mkdir(parents=True, exist_ok=True)
+    for old_image in SEED_UPLOADS.iterdir():
+        if old_image.is_file():
+            old_image.unlink()
+
     levels = db.scalars(
         select(Level)
         .where(Level.status == "ready")
@@ -55,9 +59,13 @@ def export_seed(db: Session) -> None:
         "levels": [],
     }
 
-    for level in levels:
-        image_name = Path(level.image_url).name
+    for index, level in enumerate(levels, start=1):
+        source_name = Path(level.image_url).name
+        suffix = Path(source_name).suffix or ".jpg"
+        image_name = f"level_{index}{suffix.lower()}"
         image_source = UPLOADS_ROOT / image_name
+        if not image_source.exists():
+            image_source = UPLOADS_ROOT / source_name
         if image_source.exists():
             shutil.copy2(image_source, SEED_UPLOADS / image_name)
         payload["levels"].append(

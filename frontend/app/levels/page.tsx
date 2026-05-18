@@ -11,6 +11,8 @@ export default function LevelsPage() {
   const [levels, setLevels] = useState<Level[]>([]);
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState("anonymous");
+  const [levelToDelete, setLevelToDelete] = useState<Level | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -31,9 +33,16 @@ export default function LevelsPage() {
     return () => window.clearInterval(timer);
   }, [levels]);
 
-  async function removeLevel(id: string) {
-    await api.deleteLevel(id);
-    await load();
+  async function removeLevel() {
+    if (!levelToDelete) return;
+    setDeleting(true);
+    try {
+      await api.deleteLevel(levelToDelete.id);
+      setLevelToDelete(null);
+      await load();
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -117,7 +126,7 @@ export default function LevelsPage() {
                     </LinkButton>
                   )}
                   {level.user_id === userId && (
-                    <SecondaryButton onClick={() => removeLevel(level.id)} aria-label="Delete level">
+                    <SecondaryButton onClick={() => setLevelToDelete(level)} aria-label="Delete level">
                       <Trash2 className="h-4 w-4" />
                     </SecondaryButton>
                   )}
@@ -125,6 +134,31 @@ export default function LevelsPage() {
               </div>
             </Panel>
           ))}
+        </div>
+      )}
+
+      {levelToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-md rounded-lg border border-border bg-white p-5 shadow-soft">
+            <h2 className="text-lg font-semibold">Delete level?</h2>
+            <p className="mt-2 text-sm text-[#66736d]">
+              This will remove "{levelToDelete.title}" and all detected objects for this level.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <SecondaryButton onClick={() => setLevelToDelete(null)} disabled={deleting}>
+                Cancel
+              </SecondaryButton>
+              <button
+                type="button"
+                onClick={removeLevel}
+                disabled={deleting}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-red-600 px-4 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Trash2 className="h-4 w-4" />
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

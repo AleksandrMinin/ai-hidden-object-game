@@ -2,24 +2,20 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 from functools import lru_cache
-import json
+import gc
 import os
-from typing import Any, Optional
-
-import numpy as np
-from PIL import Image
+import warnings
+from typing import Any
 
 from app.config import settings
-from app.ml.common import (
-    ALLOWED_COLORS,
-    GENERIC_LABELS,
-    clean_color,
-    model_cache_dir,
-    normalize_label,
-)
-
+from app.ml.common import model_cache_dir
 
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+warnings.filterwarnings(
+    "ignore",
+    message=r".*cannot import name '_C' from 'sam2'.*",
+    category=UserWarning,
+)
 
 
 def import_sam2() -> tuple[Any, Any]:
@@ -57,17 +53,23 @@ def pick_device(torch: Any) -> Any:
 
 
 def pick_dtype(torch: Any, device: Any) -> Any:
-    return torch.float16 if str(device).startswith(("cuda", "mps")) else torch.float32
+    if str(device).startswith(("cuda", "mps")):
+        return torch.float16
+    return "auto"
 
 
 def pick_qwen_device(torch: Any) -> Any:
     configured = settings.qwen_vl_device.lower().strip()
     if configured == "cpu":
         return torch.device("cpu")
-    if configured == "mps" and hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        return torch.device("mps")
-    if configured == "cuda" and torch.cuda.is_available():
-        return torch.device("cuda")
+    if configured == "mps":
+        if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            return torch.device("mps")
+        raise RuntimeError("QWEN_VL_DEVICE=mps was requested, but PyTorch MPS is not available.")
+    if configured == "cuda":
+        if torch.cuda.is_available():
+            return torch.device("cuda")
+        raise RuntimeError("QWEN_VL_DEVICE=cuda was requested, but PyTorch CUDA is not available.")
     return pick_device(torch)
 
 
@@ -102,6 +104,16 @@ def get_sam2_generator() -> dict[str, Any]:
     return {"torch": torch, "device": device, "generator": generator}
 
 
+def release_sam2_generator() -> None:
+    bundle = get_sam2_generator.cache_info()
+    if bundle.currsize == 0:
+        return
+    torch = get_sam2_generator()["torch"]
+    get_sam2_generator.cache_clear()
+    gc.collect()
+    clear_torch_memory(torch)
+
+
 @lru_cache(maxsize=1)
 def get_qwen() -> dict[str, Any]:
     torch, processor_class, model_class, process_vision_info = import_qwen()
@@ -120,7 +132,7 @@ def get_qwen() -> dict[str, Any]:
         "local_files_only": settings.hf_local_files_only,
     }
     if dtype is not None:
-        model_kwargs["torch_dtype"] = dtype
+        model_kwargs["dtype"] = dtype
     model = model_class.from_pretrained(
         settings.qwen_vl_model_id,
         **model_kwargs,
@@ -135,89 +147,23 @@ def get_qwen() -> dict[str, Any]:
     }
 
 
-def generate_masks(image: Image.Image) -> list[dict[str, Any]]:
-    bundle = get_sam2_generator()
-    torch = bundle["torch"]
-    device = bundle["device"]
-    generator = bundle["generator"]
-    image_array = np.array(image.convert("RGB"))
-    with torch.inference_mode(), autocast_context(torch, device):
-        masks = generator.generate(image_array)
-    return sorted(masks, key=mask_score, reverse=True)
+def release_qwen() -> None:
+    bundle = get_qwen.cache_info()
+    if bundle.currsize == 0:
+        return
+    torch = get_qwen()["torch"]
+    get_qwen.cache_clear()
+    gc.collect()
+    clear_torch_memory(torch)
 
 
-def mask_score(mask_data: dict[str, Any]) -> float:
-    return (
-        float(mask_data.get("predicted_iou", 0.0)) * 0.65
-        + float(mask_data.get("stability_score", 0.0)) * 0.35
-    )
-
-
-def parse_json_object(text: str) -> dict[str, Any]:
-    cleaned = text.strip()
-    if "```" in cleaned:
-        cleaned = cleaned.replace("```json", "```")
-        cleaned = max(cleaned.split("```"), key=len).strip()
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-    if start >= 0 and end > start:
-        cleaned = cleaned[start : end + 1]
-    return json.loads(cleaned)
-
-
-def classify_segment(crop: Image.Image) -> Optional[dict[str, str]]:
-    if crop.width < 2 or crop.height < 2:
-        return None
-
-    bundle = get_qwen()
-    torch = bundle["torch"]
-    processor = bundle["processor"]
-    model = bundle["model"]
-    device = bundle["device"]
-    process_vision_info = bundle["process_vision_info"]
-    prompt = (
-        "The image contains one isolated candidate object from a hidden-object game. "
-        "Return only valid JSON with keys: "
-        "is_object boolean, label string, color_name string, display_name string. "
-        "Use a simple concrete English noun for label. "
-        f"color_name must be one of: {', '.join(sorted(ALLOWED_COLORS))}. "
-        "If this is background, packaging, texture, shadow, text, or not a playable object, set is_object false."
-    )
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {"type": "image", "image": crop},
-                {"type": "text", "text": prompt},
-            ],
-        }
-    ]
-    text = processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-    image_inputs, video_inputs = process_vision_info(messages)
-    inputs = processor(
-        text=[text],
-        images=image_inputs,
-        videos=video_inputs,
-        padding=True,
-        return_tensors="pt",
-    ).to(device)
-
-    with torch.inference_mode():
-        generated = model.generate(**inputs, max_new_tokens=settings.qwen_vl_max_new_tokens, do_sample=False)
-    trimmed = [out_ids[len(in_ids) :] for in_ids, out_ids in zip(inputs.input_ids, generated)]
-    output = processor.batch_decode(trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False)[0]
-
-    try:
-        data = parse_json_object(output)
-    except Exception:
-        return None
-
-    label = normalize_label(data.get("label"))
-    color = clean_color(data.get("color_name"))
-    if not data.get("is_object") or label in GENERIC_LABELS or not color:
-        return None
-
-    display_name = normalize_label(data.get("display_name")) or f"{color} {label}"
-    if label not in display_name:
-        display_name = f"{color} {label}"
-    return {"label": label, "color_name": color, "display_name": display_name}
+def clear_torch_memory(torch: Any) -> None:
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    if (
+        hasattr(torch, "mps")
+        and hasattr(torch.mps, "empty_cache")
+        and hasattr(torch.backends, "mps")
+        and torch.backends.mps.is_available()
+    ):
+        torch.mps.empty_cache()

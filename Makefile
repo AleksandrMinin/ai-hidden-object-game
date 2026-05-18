@@ -34,9 +34,9 @@ frontend:
 	cd frontend && npm run dev
 
 check:
-	cd backend && PYTHONPYCACHEPREFIX=.pycache_compile .venv/bin/python -m py_compile app/main.py app/config.py app/database.py app/models.py app/schemas.py app/seed.py app/ml/*.py
+	cd backend && PYTHONPYCACHEPREFIX=.pycache_compile .venv/bin/python -m compileall app
 	cd frontend && npm exec tsc -- --noEmit
-	rm -rf backend/.pycache_compile backend/app/__pycache__ backend/app/ml/__pycache__
+	rm -rf backend/.pycache_compile backend/app/__pycache__ backend/app/api/__pycache__ backend/app/api/routes/__pycache__ backend/app/game/__pycache__ backend/app/ml/__pycache__ backend/app/services/__pycache__
 
 seed-export:
 	$(COMPOSE) run --rm -v "$(CURDIR)/backend/app/seed_assets:/app/app/seed_assets" backend python -m app.seed

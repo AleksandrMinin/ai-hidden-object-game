@@ -8,6 +8,7 @@ import { api, getUsername, saveUser } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -20,11 +21,11 @@ export default function LoginPage() {
     setError("");
     setBusy(true);
     try {
-      const user = await api.loginUsername(username);
+      const user = mode === "login" ? await api.loginUsername(username) : await api.registerUsername(username);
       saveUser(user);
       router.push("/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not use this username");
+      setError(err instanceof Error ? err.message : "Could not continue");
     } finally {
       setBusy(false);
     }
@@ -33,8 +34,32 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md">
       <Panel className="p-6">
-        <h1 className="text-2xl font-semibold">Choose username</h1>
-        <p className="mt-2 text-sm text-[#66736d]">No password for now. This browser will remember your username.</p>
+        <h1 className="text-2xl font-semibold">{mode === "login" ? "Sign in" : "Create player"}</h1>
+        <p className="mt-2 text-sm text-[#66736d]">
+          No password for now. Sign in with an existing username or create a new one.
+        </p>
+        <div className="mt-5 grid grid-cols-2 rounded-md border border-border bg-muted p-1">
+          <button
+            type="button"
+            className={`h-9 rounded text-sm font-medium ${mode === "login" ? "bg-white text-[#1d2522] shadow-sm" : "text-[#66736d]"}`}
+            onClick={() => {
+              setMode("login");
+              setError("");
+            }}
+          >
+            Sign in
+          </button>
+          <button
+            type="button"
+            className={`h-9 rounded text-sm font-medium ${mode === "register" ? "bg-white text-[#1d2522] shadow-sm" : "text-[#66736d]"}`}
+            onClick={() => {
+              setMode("register");
+              setError("");
+            }}
+          >
+            Register
+          </button>
+        </div>
         <label className="mt-5 block text-sm font-medium">Username</label>
         <input
           value={username}
@@ -47,7 +72,7 @@ export default function LoginPage() {
         />
         {error && <div className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>}
         <Button className="mt-5 w-full" disabled={busy || username.trim().length < 3} onClick={submit}>
-          {busy ? "Checking..." : "Continue"}
+          {busy ? "Checking..." : mode === "login" ? "Sign in" : "Create player"}
         </Button>
       </Panel>
     </div>

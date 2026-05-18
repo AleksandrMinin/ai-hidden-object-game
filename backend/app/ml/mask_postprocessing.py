@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from app.config import settings
-from app.ml.vision_models import mask_score
+from app.ml.sam2_segmenter import mask_score
 
 
 MERGE_COMPONENT_LIMIT = 6

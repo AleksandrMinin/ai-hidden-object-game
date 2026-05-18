@@ -3,6 +3,13 @@ from typing import Optional
 
 
 @dataclass
+class SegmentClassification:
+    label: str
+    color_name: Optional[str]
+    display_name: str
+
+
+@dataclass
 class DetectedObject:
     label: str
     confidence: float
