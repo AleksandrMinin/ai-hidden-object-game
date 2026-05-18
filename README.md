@@ -221,6 +221,8 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-ml.txt
+SAM2_BUILD_CUDA=0 pip install --no-build-isolation \
+  "sam-2 @ git+https://github.com/facebookresearch/sam2.git@2b90b9f5ceec907a1c18123530e92e794ad901a4"
 uvicorn app.main:app --reload --port 8000
 ```
 

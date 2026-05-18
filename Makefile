@@ -34,7 +34,7 @@ frontend:
 	cd frontend && npm run dev
 
 check:
-	cd backend && PYTHONPYCACHEPREFIX=.pycache_compile .venv/bin/python -m compileall app
+	cd backend && PYTHONPYCACHEPREFIX=.pycache_compile python3 -m compileall app
 	cd frontend && npm exec tsc -- --noEmit
 	rm -rf backend/.pycache_compile backend/app/__pycache__ backend/app/api/__pycache__ backend/app/api/routes/__pycache__ backend/app/game/__pycache__ backend/app/ml/__pycache__ backend/app/services/__pycache__
 
